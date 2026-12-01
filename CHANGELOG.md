@@ -2,6 +2,15 @@
 
 本文件记录面向使用者的版本变化。正式版本采用 `MAJOR.MINOR.PATCH` 版本号。
 
+## [1.0.2] - 2026-12-01
+
+### 改进
+
+- 重新设计应用图标：深色圆角底板上放置青绿色工具箱与 `>_` 终端提示符，提升 Dock 与 Finder 中的辨识度。
+- 图标改由 `icon/draw-square.swift` 矢量绘制，`icon/make-icon.sh` 一条命令生成 PNG 预览与 `AppIcon.icns`。
+
+[1.0.2]: https://github.com/xikee/DevTools/releases/tag/v1.0.2
+
 ## [1.0.1] - 2026-11-22
 
 ### 修复

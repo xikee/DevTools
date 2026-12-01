@@ -1,34 +1,19 @@
 #!/bin/bash
-# 重新生成 AppIcon.icns（离线，仅用系统 sips + iconutil + CoreGraphics）
-#
-# 用法：把新的 1024x1024 方形主图存为 icon-1024-square.png，然后执行本脚本
-#   → 自动裁成 macOS 风格圆角（超椭圆）→ 生成 icon-1024.png → 打包 AppIcon.icns
-set -e
+# 从 Swift 矢量稿生成 PNG 和 ICNS，仅使用 macOS 自带绘图与打包工具。
+set -euo pipefail
 cd "$(dirname "$0")"
 
-SQUARE="icon-1024-square.png"   # 方形原始主图（满幅渐变）
-MASTER="icon-1024.png"          # 最终使用的圆角主图
-ICNS="AppIcon.icns"
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/devtools-icon.XXXXXX")"
+trap 'rm -rf "$WORK"' EXIT
+SQUARE="$WORK/icon-1024-square.png"
+MASTER="$WORK/icon-1024.png"
+ICONSET="$WORK/AppIcon.iconset"
+mkdir "$ICONSET"
 
-# ---- 1. 若存在方形主图，先裁成圆角（超椭圆 squircle，外缘透明 + 轻微投影）----
-if [ -f "$SQUARE" ]; then
-  if [ ! -x /tmp/round-icon ]; then
-    xcrun swiftc -O round-icon.swift -framework CoreGraphics -framework ImageIO \
-      -o /tmp/round-icon 2>/dev/null || true
-  fi
-  if [ -x /tmp/round-icon ]; then
-    /tmp/round-icon "$SQUARE" "$MASTER"
-  else
-    echo "  [警告] 圆角工具编译失败，直接使用方形主图"
-    cp "$SQUARE" "$MASTER"
-  fi
-fi
+xcrun swift "draw-square.swift" "$SQUARE"
+xcrun swift "round-icon.swift" "$SQUARE" "$MASTER"
 
-[ -f "$MASTER" ] || { echo "缺少主图 $MASTER"; exit 1; }
-
-# ---- 2. 生成 16 → 1024 全尺寸 iconset ----
-ICONSET="$(mktemp -d)/AppIcon.iconset"
-mkdir -p "$ICONSET"
+# 生成 16 → 1024 全尺寸 iconset。
 
 sips -z 16   16   "$MASTER" --out "$ICONSET/icon_16x16.png"      >/dev/null
 sips -z 32   32   "$MASTER" --out "$ICONSET/icon_16x16@2x.png"   >/dev/null
@@ -41,6 +26,7 @@ sips -z 512  512  "$MASTER" --out "$ICONSET/icon_256x256@2x.png" >/dev/null
 sips -z 512  512  "$MASTER" --out "$ICONSET/icon_512x512.png"    >/dev/null
 cp "$MASTER" "$ICONSET/icon_512x512@2x.png"
 
-# ---- 3. 打包 icns ----
-iconutil -c icns "$ICONSET" -o "$ICNS"
-echo "已生成 $ICNS"
+# 全部生成成功后再更新仓库中的预览图和打包资源。
+iconutil -c icns "$ICONSET" -o "$WORK/AppIcon.icns"
+cp "$SQUARE" "$MASTER" "$WORK/AppIcon.icns" .
+printf '已生成 icon-1024-square.png、icon-1024.png 和 AppIcon.icns\n'

@@ -1,7 +1,9 @@
 import Foundation
 import CoreGraphics
 import ImageIO
+import UniformTypeIdentifiers
 
+guard CommandLine.arguments.count == 3 else { fatalError("用法：round-icon <源 PNG> <输出 PNG>") }
 let srcPath = CommandLine.arguments[1]
 let dstPath = CommandLine.arguments[2]
 
@@ -12,7 +14,7 @@ guard let src = CGImageSourceCreateWithURL(URL(fileURLWithPath: srcPath) as CFUR
 
 let W = cg.width
 let H = cg.height
-let cs = CGColorSpaceCreateDeviceRGB()
+let cs = CGColorSpace(name: CGColorSpace.sRGB)!
 let ctx = CGContext(data: nil, width: W, height: H, bitsPerComponent: 8, bytesPerRow: 0,
                     space: cs, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
 ctx.clear(CGRect(x: 0, y: 0, width: W, height: H))
@@ -21,13 +23,15 @@ ctx.clear(CGRect(x: 0, y: 0, width: W, height: H))
 let a = CGFloat(W) / 2
 let b = CGFloat(H) / 2
 let n: CGFloat = 5.0
+let canvas = CGRect(x: 0, y: 0, width: W, height: H)
+let tile = canvas.insetBy(dx: a * 0.14, dy: b * 0.14)
 var pts: [CGPoint] = []
 let steps = 720
 for i in 0...steps {
     let t = CGFloat(i) / CGFloat(steps) * 2 * .pi
     let ct = cos(t), st = sin(t)
-    let x = a * copysign(pow(abs(ct), 2 / n), ct)
-    let y = b * copysign(pow(abs(st), 2 / n), st)
+    let x = tile.width / 2 * copysign(pow(abs(ct), 2 / n), ct)
+    let y = tile.height / 2 * copysign(pow(abs(st), 2 / n), st)
     pts.append(CGPoint(x: a + x, y: b + y))
 }
 let path = CGMutablePath()
@@ -47,7 +51,8 @@ ctx.restoreGState()
 ctx.saveGState()
 ctx.addPath(path)
 ctx.clip()
-ctx.draw(cg, in: CGRect(x: 0, y: 0, width: W, height: H))
+ctx.interpolationQuality = .high
+ctx.draw(cg, in: tile)
 
 // 3) 顶部柔和高光，增强立体感（仅在上半部，随裁切生效）
 let topColor = CGColor(colorSpace: cs, components: [1, 1, 1, 0.16])!
@@ -67,9 +72,9 @@ ctx.strokePath()
 ctx.restoreGState()
 
 guard let out = ctx.makeImage() else { fatalError("生成图像失败") }
-guard let dest = CGImageDestinationCreateWithURL(URL(fileURLWithPath: dstPath) as CFURL, kUTTypePNG, 1, nil) else {
+guard let dest = CGImageDestinationCreateWithURL(URL(fileURLWithPath: dstPath) as CFURL,
+                                                 UTType.png.identifier as CFString, 1, nil) else {
     fatalError("无法创建输出: \(dstPath)")
 }
 CGImageDestinationAddImage(dest, out, nil)
-CGImageDestinationFinalize(dest)
-print("已生成圆角图标 → \(dstPath)  (\(W)x\(H))")
+guard CGImageDestinationFinalize(dest) else { fatalError("写入圆角图标失败") }

@@ -118,6 +118,12 @@ icon/                       图标资源与生成脚本
 .github/                    CI、Release 工作流与协作模板
 ```
 
+修改 [`icon/draw-square.swift`](icon/draw-square.swift) 后，在仓库根目录运行以下命令，可重新生成图标预览和 macOS 打包资源：
+
+```bash
+bash "icon/make-icon.sh"
+```
+
 ## 使用边界
 
 - 自动时间戳单位按数值大小推测，早期日期或特殊范围请手动选择秒／毫秒。未指定时区的标准日期按系统本地时区解析。
